@@ -1,0 +1,82 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* Color: professional blue/cyan, grounded in a "scan" metaphor */
+  --color-ink: #0b1b2d;
+  --color-ink-soft: #435168;
+  --color-navy: #0e2f5a;
+  --color-blue: #1d5fd6;
+  --color-blue-dim: #e8eefc;
+  --color-cyan: #06b6c4;
+  --color-cyan-dim: #e2f7f8;
+  --color-paper: #f6f8fb;
+  --color-surface: #ffffff;
+  --color-line: #e3e8f0;
+  --color-line-strong: #c7d1e0;
+  --color-good: #1a9e6b;
+  --color-good-dim: #e5f6ee;
+  --color-warn: #c8781a;
+  --color-warn-dim: #fbedd9;
+  --color-bad: #d1394a;
+  --color-bad-dim: #fbe6e8;
+
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  color: var(--color-ink);
+  letter-spacing: -0.01em;
+}
+
+/* signature scan-line motif: a moving gridline used across the app to
+   reinforce that a machine is actively reading the document */
+@keyframes scanline {
+  0% { top: -10%; }
+  100% { top: 110%; }
+}
+
+.scan-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.scan-frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-cyan), transparent);
+  animation: scanline 2.8s linear infinite;
+  opacity: 0.9;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-frame::after {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
