@@ -1,9 +1,39 @@
 /**
  * AI service
- 
- * The Gemini API key is never exposed to the browser.
- * The browser communicates with our secure Vercel API endpoints.
+ *
+ * API keys are NEVER exposed to the browser.
+ * The browser communicates with the Vercel API functions.
  */
+
+function getApiUrl(endpoint) {
+  // Always use the same origin as the currently opened website.
+  // This prevents requests going to an old/different deployment.
+  return `${window.location.origin}/api/${endpoint}`;
+}
+
+async function readApiResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (!contentType.includes("application/json")) {
+    const text = await response.text();
+    console.error("Non-JSON API response:", text);
+
+    throw new Error(
+      `AI service returned an invalid response (${response.status}).`
+    );
+  }
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error ||
+        `AI service request failed (${response.status}).`
+    );
+  }
+
+  return data;
+}
 
 export async function analyzeResume(
   resumeText,
@@ -18,7 +48,7 @@ export async function analyzeResume(
     throw new Error("Please enter a job description.");
   }
 
-  const response = await fetch("/api/analyze", {
+  const response = await fetch(getApiUrl("analyze"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -30,19 +60,7 @@ export async function analyzeResume(
     }),
   });
 
-  let data;
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Invalid response from AI service.");
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      data?.error || "Unable to analyze the resume."
-    );
-  }
+  const data = await readApiResponse(response);
 
   if (!data?.analysis) {
     throw new Error("AI returned an invalid analysis.");
@@ -50,7 +68,6 @@ export async function analyzeResume(
 
   return data.analysis;
 }
-
 
 export async function generateChatResponse(
   resumeText,
@@ -68,7 +85,7 @@ export async function generateChatResponse(
     throw new Error("Please enter a message.");
   }
 
-  const response = await fetch("/api/chat", {
+  const response = await fetch(getApiUrl("chat"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -78,24 +95,12 @@ export async function generateChatResponse(
       parsedResume,
       jobDescription,
       analysis,
-      conversationHistory,
+      conversationHistory: conversationHistory || [],
       userMessage,
     }),
   });
 
-  let data;
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Invalid response from AI service.");
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      data?.error || "Unable to generate AI response."
-    );
-  }
+  const data = await readApiResponse(response);
 
   if (!data?.message) {
     throw new Error("AI returned an empty response.");
@@ -103,3 +108,4 @@ export async function generateChatResponse(
 
   return data.message;
 }
+

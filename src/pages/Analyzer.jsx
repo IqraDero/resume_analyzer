@@ -83,32 +83,32 @@ export default function Analyzer() {
 }
 
 async function handleChatSend(text) {
-  if (!text?.trim()) return;
+  const messageText = text?.trim();
+
+  if (!messageText || chatLoading) return;
 
   setChatError(null);
 
   const userMessage = {
     role: "user",
-    content: text,
+    content: messageText,
   };
 
-  const updatedMessages = [
-    ...updatedMessages,,
+  setChatMessages((prev) => [
+    ...prev,
     userMessage,
-  ];
+  ]);
 
-  setChatMessages(updatedMessages);
   setChatLoading(true);
 
   try {
-   const response = await generateChatResponse(
-  resumeText,
-  parsedResume,
-  jobDescription,
-  analysis,
-  updatedMessages,
-  text
-
+    const response = await generateChatResponse(
+      resumeText,
+      parsedResume,
+      jobDescription,
+      analysis,
+      chatMessages,
+      messageText
     );
 
     setChatMessages((prev) => [
@@ -128,6 +128,8 @@ async function handleChatSend(text) {
     setChatLoading(false);
   }
 }
+
+
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-12">
