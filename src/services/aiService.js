@@ -1,7 +1,8 @@
 /**
-
- * The OpenAI API key is NOT used here.
- * The browser calls our secure /api/analyze endpoint instead.
+ * AI service
+ 
+ * The Gemini API key is never exposed to the browser.
+ * The browser communicates with our secure Vercel API endpoints.
  */
 
 export async function analyzeResume(
@@ -19,11 +20,9 @@ export async function analyzeResume(
 
   const response = await fetch("/api/analyze", {
     method: "POST",
-
     headers: {
       "Content-Type": "application/json",
     },
-
     body: JSON.stringify({
       resumeText,
       parsedResume,
@@ -52,11 +51,7 @@ export async function analyzeResume(
   return data.analysis;
 }
 
-/**
- * Phase 4 placeholder.
- *
- * Do not implement chatbot yet.
- */
+
 export async function generateChatResponse(
   resumeText,
   parsedResume,
@@ -65,7 +60,46 @@ export async function generateChatResponse(
   conversationHistory,
   userMessage
 ) {
-  throw new Error(
-    "generateChatResponse() will be implemented in Phase 4."
-  );
+  if (!resumeText?.trim()) {
+    throw new Error("Resume text is missing.");
+  }
+
+  if (!userMessage?.trim()) {
+    throw new Error("Please enter a message.");
+  }
+
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      resumeText,
+      parsedResume,
+      jobDescription,
+      analysis,
+      conversationHistory,
+      userMessage,
+    }),
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("Invalid response from AI service.");
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error || "Unable to generate AI response."
+    );
+  }
+
+  if (!data?.message) {
+    throw new Error("AI returned an empty response.");
+  }
+
+  return data.message;
 }

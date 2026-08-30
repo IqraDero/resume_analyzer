@@ -1,12 +1,11 @@
-import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
 });
 
 const resumeAnalysisSchema = {
   type: "object",
-  additionalProperties: false,
   properties: {
     score: {
       type: "number",
@@ -15,7 +14,6 @@ const resumeAnalysisSchema = {
 
     sectionScores: {
       type: "object",
-      additionalProperties: false,
       properties: {
         summary: { type: "number" },
         skills: { type: "number" },
@@ -36,23 +34,18 @@ const resumeAnalysisSchema = {
 
     strengths: {
       type: "array",
-      items: {
-        type: "string",
-      },
+      items: { type: "string" },
     },
 
     weaknesses: {
       type: "array",
-      items: {
-        type: "string",
-      },
+      items: { type: "string" },
     },
 
     suggestions: {
       type: "array",
       items: {
         type: "object",
-        additionalProperties: false,
         properties: {
           category: { type: "string" },
           issue: { type: "string" },
@@ -62,33 +55,37 @@ const resumeAnalysisSchema = {
             enum: ["High", "Medium", "Low"],
           },
         },
-        required: ["category", "issue", "suggestion", "priority"],
+        required: [
+          "category",
+          "issue",
+          "suggestion",
+          "priority",
+        ],
       },
     },
 
     keywordAnalysis: {
       type: "object",
-      additionalProperties: false,
       properties: {
         matched: {
           type: "array",
-          items: {
-            type: "string",
-          },
+          items: { type: "string" },
         },
 
         missing: {
           type: "array",
-          items: {
-            type: "string",
-          },
+          items: { type: "string" },
         },
 
         matchPercentage: {
           type: "number",
         },
       },
-      required: ["matched", "missing", "matchPercentage"],
+      required: [
+        "matched",
+        "missing",
+        "matchPercentage",
+      ],
     },
   },
 
@@ -110,31 +107,35 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { resumeText, parsedResume, jobDescription } = req.body || {};
+    const {
+      resumeText,
+      parsedResume,
+      jobDescription,
+    } = req.body || {};
 
-    if (!resumeText || !resumeText.trim()) {
+    if (!resumeText?.trim()) {
       return res.status(400).json({
         error: "Resume text is required.",
       });
     }
 
-    if (!jobDescription || !jobDescription.trim()) {
+    if (!jobDescription?.trim()) {
       return res.status(400).json({
         error: "Job description is required.",
       });
     }
 
-    if (!process.env.OPENAI_API_KEY) {
-      console.error("OPENAI_API_KEY is not configured.");
+    if (!process.env.GEMINI_API_KEY) {
+      console.error("GEMINI_API_KEY is not configured.");
 
       return res.status(500).json({
-        error: "AI service is not configured.",
+        error: "Gemini API is not configured.",
       });
     }
 
     const prompt = `
-You are an expert professional resume reviewer, ATS specialist,
-and career coach.
+You are an expert professional resume reviewer,
+ATS specialist, and career coach.
 
 Analyze the candidate's resume against the provided job description.
 
@@ -151,30 +152,33 @@ IMPORTANT RULES:
 9. Identify important keywords from the job description.
 10. Compare those keywords against the actual resume.
 11. Missing keywords must genuinely be missing or insufficiently represented.
-12. Generate a score from 0 to 100 based on resume quality and relevance.
-13. If a resume section does not exist, do not invent content for it.
+12. Generate a score from 0 to 100.
+13. If a resume section does not exist, do not invent content.
+14. Keep all feedback specific and actionable.
+15. Do not rewrite the candidate's resume unless necessary.
+16. Base keyword matching on the actual resume text.
 
-====================
+========================
 COMPLETE RESUME TEXT
-====================
+========================
 
 ${resumeText}
 
-====================
+========================
 STRUCTURED RESUME DATA
-====================
+========================
 
 ${JSON.stringify(parsedResume, null, 2)}
 
-====================
+========================
 JOB DESCRIPTION
-====================
+========================
 
 ${jobDescription}
 
-====================
+========================
 ANALYSIS REQUIRED
-====================
+========================
 
 Evaluate:
 
@@ -192,48 +196,49 @@ Evaluate:
 - Specificity
 - Actionable improvements
 
-Return ONLY the requested structured result.
+Return ONLY valid JSON matching the provided schema.
 `;
 
-    const response = await openai.responses.create({
-      model: "gpt-5.6",
-      input: prompt,
+    const response = await ai.models.generateContent({
+  model: "gemini-3.6-flash",
+      contents: prompt,
 
-      text: {
-        format: {
-          type: "json_schema",
-          name: "resume_analysis",
-          strict: true,
-          schema: resumeAnalysisSchema,
-        },
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: resumeAnalysisSchema,
+        temperature: 0.2,
       },
     });
 
-    if (!response.output_text) {
-      throw new Error("Empty AI response.");
+    const outputText = response.text;
+
+    if (!outputText) {
+      throw new Error("Gemini returned an empty response.");
     }
 
-    const analysis = JSON.parse(response.output_text);
+    let analysis;
+
+    try {
+      analysis = JSON.parse(outputText);
+    } catch (parseError) {
+      console.error("Gemini JSON parse error:", parseError);
+      console.error("Gemini response:", outputText);
+
+      throw new Error("Gemini returned invalid JSON.");
+    }
 
     return res.status(200).json({
       success: true,
       analysis,
     });
- } catch (error) {
-  console.error("Resume analysis error:", error);
 
-  const status = error?.status || 500;
+  } catch (error) {
+    console.error("Gemini resume analysis error:", error);
 
-  if (status === 429) {
-    return res.status(429).json({
+    return res.status(500).json({
       error:
-        "AI service quota is unavailable. Please check the OpenAI API billing or usage limit.",
+        error?.message ||
+        "Unable to analyze the resume right now.",
     });
   }
-
-  return res.status(500).json({
-    error:
-      error?.message || "Unable to analyze the resume right now.",
-  });
-}
 }

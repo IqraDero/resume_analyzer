@@ -1,27 +1,23 @@
-import { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
-import ResumeUploader from '../components/ResumeUploader.jsx';
-import ResumePreview from '../components/ResumePreview.jsx';
-import JobDescription from '../components/JobDescription.jsx';
-import AnalysisResults from '../components/AnalysisResults.jsx';
-import LoadingState from '../components/LoadingState.jsx';
-import Chatbot from '../components/Chatbot.jsx';
-import { parseResumeFile } from '../services/resumeParser.js';
-import { analyzeResume } from '../services/aiService.js';
-import { MOCK_CHAT_SUGGESTIONS } from '../data/mockData.js';
+import { useState } from "react";
+import { AlertCircle } from "lucide-react";
+import ResumeUploader from "../components/ResumeUploader.jsx";
+import ResumePreview from "../components/ResumePreview.jsx";
+import JobDescription from "../components/JobDescription.jsx";
+import AnalysisResults from "../components/AnalysisResults.jsx";
+import LoadingState from "../components/LoadingState.jsx";
+import Chatbot from "../components/Chatbot.jsx";
+import { parseResumeFile } from "../services/resumeParser.js";
+import { analyzeResume, generateChatResponse } from "../services/aiService.js";
 
-// NOTE — Phase 2: resume upload/parsing is now real (services/resumeParser.js).
-// AI analysis and the chatbot still use temporary mock data and simulated
-// delays until Phase 3 & 4 wire in the real AI API.
 
 export default function Analyzer() {
   const [resumeFile, setResumeFile] = useState(null);
   const [fileError, setFileError] = useState(null);
   const [parsing, setParsing] = useState(false);
-  const [resumeText, setResumeText] = useState('');
+  const [resumeText, setResumeText] = useState("");
   const [parsedResume, setParsedResume] = useState(null);
 
-  const [jobDescription, setJobDescription] = useState('');
+  const [jobDescription, setJobDescription] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [analysisError, setAnalysisError] = useState(null);
@@ -35,7 +31,7 @@ export default function Analyzer() {
     setResumeFile(file);
     setAnalysis(null);
     setParsedResume(null);
-    setResumeText('');
+    setResumeText("");
     if (!file) return;
 
     setParsing(true);
@@ -44,7 +40,9 @@ export default function Analyzer() {
       setResumeText(text);
       setParsedResume(parsed);
     } catch (err) {
-      setFileError(err.message || 'Unable to read this resume. Please try another file.');
+      setFileError(
+        err.message || "Unable to read this resume. Please try another file.",
+      );
       setResumeFile(null);
     } finally {
       setParsing(false);
@@ -54,18 +52,15 @@ export default function Analyzer() {
   function handleFileRemoved() {
     setResumeFile(null);
     setParsedResume(null);
-    setResumeText('');
+    setResumeText("");
     setAnalysis(null);
     setFileError(null);
   }
 
-  async function handleAnalyze() {
-  if (!parsedResume || !resumeText.trim() || !jobDescription.trim()) {
-    return;
-  }
+ async function handleAnalyze() {
+  if (!parsedResume || !resumeText || !jobDescription.trim()) return;
 
   setAnalysisError(null);
-  setAnalysis(null);
   setAnalyzing(true);
 
   try {
@@ -77,40 +72,73 @@ export default function Analyzer() {
 
     setAnalysis(result);
   } catch (error) {
-    console.error('Resume analysis failed:', error);
+    console.error("Analysis error:", error);
 
     setAnalysisError(
-      error.message || 'Unable to analyze your resume. Please try again.'
+      error?.message || "Unable to analyze the resume."
     );
   } finally {
     setAnalyzing(false);
   }
 }
 
-  function handleChatSend(text) {
-    setChatError(null);
-    setChatMessages((prev) => [...prev, { role: 'user', content: text }]);
-    setChatLoading(true);
-    // Simulated chatbot response — Phase 4 replaces this with services/aiService.js
-    setTimeout(() => {
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: `Here's a placeholder response for "${text}". Once the real AI API is connected, this will give personalized suggestions based on your actual resume and job description.`,
-        },
-      ]);
-      setChatLoading(false);
-    }, 1000);
+async function handleChatSend(text) {
+  if (!text?.trim()) return;
+
+  setChatError(null);
+
+  const userMessage = {
+    role: "user",
+    content: text,
+  };
+
+  const updatedMessages = [
+    ...updatedMessages,,
+    userMessage,
+  ];
+
+  setChatMessages(updatedMessages);
+  setChatLoading(true);
+
+  try {
+   const response = await generateChatResponse(
+  resumeText,
+  parsedResume,
+  jobDescription,
+  analysis,
+  updatedMessages,
+  text
+
+    );
+
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        content: response,
+      },
+    ]);
+  } catch (error) {
+    console.error("Chat error:", error);
+
+    setChatError(
+      error?.message || "Unable to generate AI response."
+    );
+  } finally {
+    setChatLoading(false);
   }
+}
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-12">
       <div className="mb-8">
-        <span className="text-xs font-mono uppercase tracking-wide text-blue">analyzer</span>
+        <span className="text-xs font-mono uppercase tracking-wide text-blue">
+          analyzer
+        </span>
         <h1 className="mt-1 text-3xl font-semibold">Analyze Your Resume</h1>
         <p className="mt-2 text-ink-soft max-w-xl">
-          Upload a resume, add a job description, and get an AI-powered score, feedback, and keyword match.
+          Upload a resume, add a job description, and get an AI-powered score,
+          feedback, and keyword match.
         </p>
       </div>
 
@@ -158,15 +186,20 @@ export default function Analyzer() {
         {!analyzing && analysis && <AnalysisResults analysis={analysis} />}
       </div>
 
-      <Chatbot
-        messages={chatMessages}
-        onSend={handleChatSend}
-        loading={chatLoading}
-        error={chatError}
-        suggestions={MOCK_CHAT_SUGGESTIONS}
-        disabled={!parsedResume}
-        disabledReason="Upload and parse a resume to start chatting with the AI assistant."
-      />
+     <Chatbot
+  messages={chatMessages}
+  onSend={handleChatSend}
+  loading={chatLoading}
+  error={chatError}
+  suggestions={[
+    "How can I improve my resume?",
+    "What skills am I missing for this job?",
+    "Improve my professional summary",
+    "How can I make my experience stronger?",
+  ]}
+  disabled={!parsedResume}
+  disabledReason="Upload and parse a resume to start chatting with the AI assistant."
+/>
     </div>
   );
 }
